@@ -280,6 +280,11 @@ export async function getPartialUser<K extends keyof DBUser>(
   return partialUser;
 }
 
+/** binolabs: the user with this uid, or undefined (no 404 throw). */
+export async function findByUid(uid: string): Promise<DBUser | undefined> {
+  return (await getUsersCollection().findOne({ uid })) ?? undefined;
+}
+
 export async function findByName(name: string): Promise<DBUser | undefined> {
   const found = await getUsersCollection().findOne(
     { name },

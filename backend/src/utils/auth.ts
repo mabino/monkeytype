@@ -9,7 +9,19 @@ import { type DecodedIdToken, UserRecord } from "firebase-admin/auth";
 import { getFrontendUrl } from "./misc";
 import emailQueue from "../queues/email-queue";
 import * as UserDAL from "../dal/user";
-import { isFirebaseError } from "./error";
+import MonkeyError, { isFirebaseError } from "./error";
+import { isSsoMode } from "./binolabs-sso";
+
+// binolabs: in SSO mode the Google account behind auth.binolabs.com owns
+// email and sign-in; there is no Firebase user to update, revoke or delete.
+function rejectInSsoMode(what: string): void {
+  if (isSsoMode()) {
+    throw new MonkeyError(
+      400,
+      `${what} is managed by your binolabs (Google) account`,
+    );
+  }
+}
 
 const tokenCache = new LRUCache<string, DecodedIdToken>({
   max: 20000,
@@ -56,6 +68,7 @@ export async function updateUserEmail(
   uid: string,
   email: string,
 ): Promise<UserRecord> {
+  rejectInSsoMode("Email");
   await revokeTokensByUid(uid);
   return await FirebaseAdmin().auth().updateUser(uid, {
     email,
@@ -67,6 +80,7 @@ export async function updateUserPassword(
   uid: string,
   password: string,
 ): Promise<UserRecord> {
+  rejectInSsoMode("Password");
   await revokeTokensByUid(uid);
   return await FirebaseAdmin().auth().updateUser(uid, {
     password,
@@ -74,11 +88,13 @@ export async function updateUserPassword(
 }
 
 export async function deleteUser(uid: string): Promise<void> {
+  if (isSsoMode()) return;
   await revokeTokensByUid(uid);
   await FirebaseAdmin().auth().deleteUser(uid);
 }
 
 export async function revokeTokensByUid(uid: string): Promise<void> {
+  if (isSsoMode()) return;
   await FirebaseAdmin().auth().revokeRefreshTokens(uid);
   for (const entry of tokenCache.entries()) {
     if (entry[1].uid === uid) {
@@ -88,6 +104,7 @@ export async function revokeTokensByUid(uid: string): Promise<void> {
 }
 
 export async function sendForgotPasswordEmail(email: string): Promise<void> {
+  if (isSsoMode()) return;
   try {
     const uid = (await FirebaseAdmin().auth().getUserByEmail(email)).uid;
     const { name } = await UserDAL.getPartialUser(

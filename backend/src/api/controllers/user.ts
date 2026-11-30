@@ -28,6 +28,7 @@ import { ObjectId } from "mongodb";
 import * as ReportDAL from "../../dal/report";
 import emailQueue from "../../queues/email-queue";
 import FirebaseAdmin from "../../init/firebase-admin";
+import { isSsoMode } from "../../utils/binolabs-sso";
 import * as AuthUtil from "../../utils/auth";
 import * as Dates from "date-fns";
 import { UTCDateMini } from "@date-fns/utc";
@@ -146,6 +147,10 @@ export async function sendVerificationEmail(
   req: MonkeyRequest,
 ): Promise<MonkeyResponse> {
   const { email, uid } = req.ctx.decodedToken;
+  // binolabs: Google verified the SSO email; there is no Firebase user.
+  if (isSsoMode()) {
+    throw new MonkeyError(400, "Email already verified");
+  }
   const isVerified = (
     await FirebaseAdmin()
       .auth()

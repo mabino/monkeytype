@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/solid-query";
 import { JSXElement, Show, Suspense } from "solid-js";
 
+import { isSsoAuth } from "../../../binolabs-sso";
 import { getServerConfigurationQueryOptions } from "../../../queries/server-configuration";
 import { getLoginPageInputsEnabled } from "../../../states/login";
 import { LoadingCircle } from "../../common/LoadingCircle";
 import { Login } from "./Login";
 import { Register } from "./Register";
+import { SsoLogin } from "./SsoLogin";
 
 export function LoginPage(): JSXElement {
   const serverConfig = useQuery(() => getServerConfigurationQueryOptions());
@@ -29,10 +31,19 @@ export function LoginPage(): JSXElement {
         <Show
           when={isSignUpDisabled()}
           fallback={
-            <div class="flex h-full flex-col items-center justify-around gap-4 md:flex-row">
-              <Register />
-              <Login />
-            </div>
+            <Show
+              when={!isSsoAuth()}
+              fallback={
+                <div class="grid h-full place-items-center">
+                  <SsoLogin />
+                </div>
+              }
+            >
+              <div class="flex h-full flex-col items-center justify-around gap-4 md:flex-row">
+                <Register />
+                <Login />
+              </div>
+            </Show>
           }
         >
           <div class="grid h-full place-items-center">

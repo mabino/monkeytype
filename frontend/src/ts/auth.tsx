@@ -21,6 +21,7 @@ import { createMemo, createRoot } from "solid-js";
 import { z, ZodString } from "zod";
 
 import Ape from "./ape";
+import { isSsoAuth } from "./binolabs-sso";
 import { waitForPresetsReady } from "./collections/presets";
 import { waitForTagsReady } from "./collections/tags";
 import * as RemoteConfig from "./config/remote";
@@ -323,6 +324,13 @@ export async function addAuthProvider(
     showErrorNotification("Authentication uninitialized", { durationMs: 3000 });
     return;
   }
+  // binolabs: sign-in methods belong to the binolabs (Google) account.
+  if (isSsoAuth()) {
+    showNoticeNotification(
+      "Sign-in methods are managed by your binolabs (Google) account",
+    );
+    return;
+  }
   const authMethod = options.authMethod;
 
   const user = getAuthenticatedUser();
@@ -395,6 +403,12 @@ export async function removeAuthProvider(
   authMethod: AuthMethod,
   options?: { password?: string },
 ): Promise<ReauthSuccess | ReauthFailed> {
+  if (isSsoAuth()) {
+    return {
+      status: "notice",
+      message: "Sign-in methods are managed by your binolabs (Google) account",
+    };
+  }
   const reauth = await reauthenticate({
     password: options?.password,
     excludeMethod: authMethod,
@@ -512,6 +526,12 @@ export async function reauthenticate(
       status: "error",
       message: "User is not signed in",
     };
+  }
+
+  // binolabs: the gateway checked the SSO session on every request, and the
+  // backend treats it as fresh; there is nothing to re-prove here.
+  if (isSsoAuth()) {
+    return { status: "success", message: "Reauthenticated", user };
   }
 
   const authMethod = getPreferredAuthenticationMethod(options.excludeMethod);

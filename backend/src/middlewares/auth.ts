@@ -20,6 +20,7 @@ import {
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { AsyncTsRestRequestHandler, getMetadata } from "./utility";
 import { TsRestRequestWithContext } from "../api/types";
+import { getSsoIdentity, isSsoMode } from "../utils/binolabs-sso";
 
 export type DecodedToken = {
   type: "Bearer" | "ApeKey" | "None" | "GithubWebhook";
@@ -61,14 +62,22 @@ export function authenticateTsRestRequest<
       options.isPublic === true ||
       (options.isPublicOnDev && isDevEnvironment());
 
-    const {
-      authorization: authHeader,
-      "x-hub-signature-256": githubWebhookHeader,
-    } = req.headers;
+    const { "x-hub-signature-256": githubWebhookHeader } = req.headers;
+    let authHeader = req.headers.authorization;
+
+    // binolabs: in SSO mode Firebase is gone. The gateway-set identity header
+    // replaces Bearer tokens; only ApeKeys are still read from Authorization.
+    const ssoIdentity = getSsoIdentity(req.headers);
+    if (isSsoMode() && !authHeader?.trim().startsWith("ApeKey ")) {
+      authHeader = undefined;
+    }
 
     try {
       if (options.isGithubWebhook) {
         token = authenticateGithubWebhook(req, githubWebhookHeader);
+      } else if (ssoIdentity !== undefined && authHeader === undefined) {
+        // An SSO session is always "fresh": re-auth happens at the gateway.
+        token = { type: "Bearer", ...ssoIdentity };
       } else if (authHeader !== undefined && authHeader !== "") {
         token = await authenticateWithAuthHeader(
           authHeader,

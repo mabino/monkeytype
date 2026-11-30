@@ -1,0 +1,37 @@
+{
+  "configuration": {
+    "results": {
+      "savingEnabled": true,
+      "filterPresets": { "enabled": true, "maxPresetsPerUser": 20 }
+    },
+    "users": {
+      "signUp": true,
+      "profiles": { "enabled": true },
+      "lastHashesCheck": { "enabled": true, "maxHashes": 100 },
+      "xp": {
+        "enabled": true,
+        "funboxBonus": 0.25,
+        "gainMultiplier": 1,
+        "maxDailyBonus": 100,
+        "minDailyBonus": 10,
+        "streak": {
+          "enabled": true,
+          "maxStreakDays": 30,
+          "maxStreakMultiplier": 0.5
+        }
+      }
+    },
+    "dailyLeaderboards": {
+      "enabled": true,
+      "maxResults": 250,
+      "leaderboardExpirationTimeInDays": 1,
+      "validModeRules": [
+        { "language": "english", "mode": "time", "mode2": "(15|60)" }
+      ]
+    },
+    "leaderboards": {
+      "minTimeTyping": 0,
+      "weeklyXp": { "enabled": true, "expirationTimeInDays": 15 }
+    }
+  }
+}

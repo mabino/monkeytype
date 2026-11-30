@@ -35,6 +35,8 @@ import { rateLimitRequest } from "../../middlewares/rate-limit";
 import { verifyPermissions } from "../../middlewares/permission";
 import { verifyRequiredConfiguration } from "../../middlewares/configuration";
 import { ExpressRequestWithContext } from "../types";
+import { getSsoIdentity, isSsoMode } from "../../utils/binolabs-sso";
+import * as UserDAL from "../../dal/user";
 
 const pathOverride = process.env["API_PATH_OVERRIDE"];
 const BASE_ROUTE = pathOverride !== undefined ? `/${pathOverride}` : "";
@@ -183,6 +185,36 @@ function applyApiRoutes(app: Application): void {
         version,
       }),
     );
+  });
+
+  // binolabs: who the SSO gateway says this visitor is. 404 when SSO mode is
+  // off, so the frontend falls back to "no accounts".
+  app.get("/binolabs/session", async (req, res, next) => {
+    try {
+      res.setHeader("Cache-Control", "no-store");
+      if (!isSsoMode()) {
+        res.status(404).json(new MonkeyResponse("SSO is not enabled", null));
+        return;
+      }
+      const identity = getSsoIdentity(req.headers);
+      if (identity === undefined) {
+        res
+          .status(200)
+          .json(new MonkeyResponse("Signed out", { signedIn: false }));
+        return;
+      }
+      const user = await UserDAL.findByUid(identity.uid);
+      res.status(200).json(
+        new MonkeyResponse("Signed in", {
+          signedIn: true,
+          uid: identity.uid,
+          email: identity.email,
+          hasAccount: user !== undefined,
+        }),
+      );
+    } catch (e) {
+      next(e);
+    }
   });
 
   for (const [route, mapRouter] of Object.entries(API_ROUTE_MAP)) {

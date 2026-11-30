@@ -159,7 +159,11 @@ function getPlugins({
         runtimeCaching: [
           {
             urlPattern: (options) => {
-              const isApi = options.url.hostname === "api.monkeytype.com";
+              // binolabs: the API is same-origin (/api/) and per-user; never
+              // let the service worker cache or replay it.
+              const isApi =
+                options.url.hostname === "api.monkeytype.com" ||
+                options.url.pathname.startsWith("/api/");
               return options.sameOrigin && !isApi;
             },
             handler: "NetworkFirst",

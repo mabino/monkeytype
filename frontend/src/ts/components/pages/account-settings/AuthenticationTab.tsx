@@ -10,6 +10,7 @@ import {
   isUsingAuthenticationReactive,
   ProviderAuthMethod,
 } from "../../../auth";
+import { isSsoAuth } from "../../../binolabs-sso";
 import { Button } from "../../common/Button";
 import { showAddPasswordAuthModal } from "../../modals/account-settings/AddPasswordAuthModal";
 import { showRevokeAllTokensModal } from "../../modals/account-settings/ReauthConfirmModals";
@@ -20,12 +21,28 @@ import { Section } from "./utils";
 
 export function AuthenticationTab() {
   return (
-    <>
+    <Show when={!isSsoAuth()} fallback={<SsoAuthentication />}>
       <PasswordAuthentication />
       <ProviderAuthentication authMethod="google" />
       <ProviderAuthentication authMethod="github" />
       <RevokeAllTokens />
-    </>
+    </Show>
+  );
+}
+
+// binolabs: sign-in is the binolabs SSO; nothing to link, change or revoke.
+function SsoAuthentication() {
+  return (
+    <Section
+      title="binolabs sign-in"
+      fa={getAuthMethodIcon("google")}
+      description=<>
+        You sign in with your binolabs (Google) account. Your email and sign-in
+        methods are managed there.
+      </>
+    >
+      <AuthEmail authMethod="google" />
+    </Section>
   );
 }
 
