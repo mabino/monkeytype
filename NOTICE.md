@@ -17,11 +17,23 @@ mistaken for the official site.
 
 Modified by Michael Bino, starting 2026-11-11. Changes from upstream:
 
-- **Frontend only.** Built without the backend, Firebase, or reCAPTCHA.
-  Accounts, leaderboards and result history are unavailable; settings and
-  personal bests stay in the browser's local storage. `/api/configuration`
-  serves upstream's secure-by-default `BASE_CONFIGURATION` (generated at
-  build time); every other `/api/` call is answered locally with a 503.
+- **Accounts via binolabs SSO, not Firebase.** Built without Firebase or
+  reCAPTCHA. Sign-in is the binolabs single sign-on (Google, via
+  auth.binolabs.com, limited to binolabs members). The gateway checks the
+  session on every `/api/` request and passes the member's email in
+  `X-Binolabs-SSO-Email` (blank for everyone else); the backend
+  (`BINOLABS_SSO_EMAIL_HEADER`, `backend/src/utils/binolabs-sso.ts`) trusts
+  that header instead of Firebase tokens and derives a stable uid from the
+  email. Email/password and GitHub sign-in, email changes, password resets,
+  verification emails and the sign-up captcha are disabled; Ape keys are
+  off. The frontend (`frontend/src/ts/binolabs-sso.ts`) asks
+  `/api/binolabs/session` who is signed in; without that backend it falls
+  back to the frontend-only mode (no accounts, `/api/` answered with 503 by
+  the static image). Signing out of typo is local and keeps the shared
+  binolabs session. Results, personal bests, profiles, XP and the all-time,
+  daily (English time 15/60) and weekly XP leaderboards are enabled by
+  `docker/binolabs/backend-configuration.json`. The service worker never
+  caches `/api/`.
 - **No third-party services.** Sentry, Google Analytics, ad networks, the
   merch banner, server PSAs, GitHub release checks (and the footer version
   button) and the cookie-consent modal are disabled in code,
@@ -32,4 +44,8 @@ Modified by Michael Bino, starting 2026-11-11. Changes from upstream:
 - **Credits.** The footer links to binolabs, this source, upstream Monkeytype,
   and this notice. The About page says it is a modified build and keeps the
   upstream credits.
-- **Packaging.** `docker/binolabs/` holds the static nginx image.
+- **Packaging.** `docker/binolabs/` holds the static nginx image
+  (`Dockerfile`) and the API image (`backend.Dockerfile`, read-only root,
+  version and server configuration baked in). The API must only be reachable
+  through the binolabs gateway, which is what makes its identity header
+  trustworthy.

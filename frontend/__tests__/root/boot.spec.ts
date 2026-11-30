@@ -32,7 +32,8 @@ describe("boot", () => {
 
     // started before awaiting, so the first auth state change shows PSAs
     expect(initConnection).toHaveBeenCalledOnce();
-    expect(Psa.init).toHaveBeenCalledOnce();
+    // binolabs: no PSAs or merch banner (they come from upstream servers)
+    expect(Psa.init).not.toHaveBeenCalled();
 
     auth.resolve(undefined);
     await Promise.resolve();
@@ -42,7 +43,7 @@ describe("boot", () => {
     await booted;
 
     expect(isAppReady()).toBe(true);
-    expect(MerchBanner.showIfNotClosedBefore).toHaveBeenCalledOnce();
+    expect(MerchBanner.showIfNotClosedBefore).not.toHaveBeenCalled();
     expect(ServerConfiguration.sync).toHaveBeenCalledOnce();
   });
 });

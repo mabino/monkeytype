@@ -4,10 +4,13 @@ import {
   getAdditionalUserInfo,
   sendEmailVerification,
   updateProfile,
+  UserCredential,
 } from "firebase/auth";
+import { Show } from "solid-js";
 
 import Ape from "../../ape";
 import { dispatchAuthStateChanged, loadUser, signOut } from "../../auth";
+import { isSsoAuth, isSsoCredential } from "../../binolabs-sso";
 import { resetIgnoreAuthCallback, setUserState } from "../../firebase";
 import {
   getGoogleSignUpUser,
@@ -29,6 +32,15 @@ import { allFieldsMandatory, fromSchema } from "../ui/form/utils";
 
 const modalId: ModalId = "GoogleSignup";
 
+// binolabs: SSO sign-ups have no Firebase user and no reCAPTCHA (the backend
+// skips the check; RBAC membership already gates who gets here).
+const SSO_CAPTCHA = "binolabs-sso";
+
+function isNewUser(credential: UserCredential): boolean {
+  if (isSsoCredential(credential)) return true;
+  return getAdditionalUserInfo(credential)?.isNewUser === true;
+}
+
 export function GoogleSignupModal() {
   const form = createForm(() => ({
     defaultValues: {
@@ -40,7 +52,11 @@ export function GoogleSignupModal() {
       showNoticeNotification("Please fill in all fields");
     },
     validators: {
-      onChange: allFieldsMandatory(),
+      // evaluated per change: the modal can be created before SSO is known
+      onChange: ({ value }) =>
+        allFieldsMandatory<typeof value>()({
+          value: isSsoAuth() ? { ...value, captcha: SSO_CAPTCHA } : value,
+        }),
     },
   }));
 
@@ -75,15 +91,17 @@ export function GoogleSignupModal() {
             <InputField field={field} placeholder="username" type="input" />
           )}
         />
-        <form.Field
-          name="captcha"
-          children={(field) => (
-            <Captcha
-              field={field}
-              class="flex w-full flex-row justify-center"
-            />
-          )}
-        />
+        <Show when={!isSsoAuth()}>
+          <form.Field
+            name="captcha"
+            children={(field) => (
+              <Captcha
+                field={field}
+                class="flex w-full flex-row justify-center"
+              />
+            )}
+          />
+        </Show>
 
         <SubmitButton form={form} text="continue" />
       </form>
@@ -98,7 +116,7 @@ async function afterHide(): Promise<void> {
     showNoticeNotification("Sign up process cancelled", {
       durationMs: 5000,
     });
-    if (getAdditionalUserInfo(signedInUser)?.isNewUser) {
+    if (isNewUser(signedInUser)) {
       await Ape.users.delete();
       await signedInUser?.user.delete().catch(() => {
         //user might be deleted already by the server
@@ -112,7 +130,8 @@ async function apply(options: {
   username: string;
   captcha: string;
 }): Promise<void> {
-  const { username: name, captcha } = options;
+  const { username: name } = options;
+  const captcha = isSsoAuth() ? SSO_CAPTCHA : options.captcha;
   const signedInUser = getGoogleSignUpUser();
   if (!signedInUser) {
     showErrorNotification(
@@ -134,8 +153,10 @@ async function apply(options: {
     }
 
     setUserState(signedInUser.user);
-    await updateProfile(signedInUser.user, { displayName: name });
-    await sendEmailVerification(signedInUser.user);
+    if (!isSsoCredential(signedInUser)) {
+      await updateProfile(signedInUser.user, { displayName: name });
+      await sendEmailVerification(signedInUser.user);
+    }
     showSuccessNotification("Account created");
     await loadUser(signedInUser.user);
     dispatchAuthStateChanged(signedInUser.user, Promise.resolve());
@@ -143,7 +164,7 @@ async function apply(options: {
   } catch (e) {
     console.log(e);
     showErrorNotification("Failed to sign in with Google", { error: e });
-    if (getAdditionalUserInfo(signedInUser)?.isNewUser) {
+    if (isNewUser(signedInUser)) {
       await Ape.users.delete();
       await signedInUser?.user.delete().catch(() => {
         //user might be deleted already by the server

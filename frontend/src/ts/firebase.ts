@@ -34,6 +34,14 @@ import { tryCatch } from "@monkeytype/util/trycatch";
 import { showGoogleSignUpModal } from "./states/google-sign-up";
 import { addBanner } from "./states/banners";
 import { setUserId, setUserVerified } from "./states/core";
+import {
+  isSsoAuth,
+  ssoCreateUserUnsupported,
+  ssoGetAuthenticatedUser,
+  ssoInit,
+  ssoSignIn,
+  ssoSignOut,
+} from "./binolabs-sso";
 
 let app: FirebaseApp | undefined;
 let Auth: AuthType | undefined;
@@ -61,9 +69,11 @@ export async function init(callback: ReadyCallback): Promise<void> {
 
     readyCallback = callback;
 
-    // binolabs: built without a Firebase project (frontend only, no
-    // accounts). Skip init entirely instead of contacting Google.
+    // binolabs: built without a Firebase project. Accounts come from the
+    // binolabs SSO gateway when the backend is deployed; otherwise there are
+    // none. Either way Google's Firebase endpoints are never contacted.
     if (firebaseConfig.apiKey === undefined || firebaseConfig.apiKey === "") {
+      if (await ssoInit(callback)) return;
       setUserState(null);
       await callback(false, null);
       return;
@@ -105,6 +115,7 @@ export async function init(callback: ReadyCallback): Promise<void> {
  * @returns the current user if authenticated, else `null`
  */
 export function getAuthenticatedUser(): User | null {
+  if (isSsoAuth()) return ssoGetAuthenticatedUser();
   return Auth?.currentUser ?? null;
 }
 
@@ -113,11 +124,15 @@ export function getAnalytics(): AnalyticsType {
 }
 
 export function isAuthAvailable(): boolean {
-  return Auth !== undefined;
+  return Auth !== undefined || isSsoAuth();
 }
 
 export async function signOut(): Promise<void> {
   console.log("auth signout");
+  if (isSsoAuth()) {
+    await ssoSignOut();
+    return;
+  }
   await Auth?.signOut();
 }
 
@@ -126,6 +141,7 @@ export async function signInWithEmailAndPassword(
   password: string,
   rememberMe: boolean,
 ): Promise<UserCredential> {
+  if (isSsoAuth()) ssoCreateUserUnsupported();
   if (Auth === undefined) throw new Error("Authentication uninitialized");
   await setPersistence(rememberMe, true);
 
@@ -162,6 +178,11 @@ export async function signInWithPopup(
   provider: AuthProvider,
   rememberMe: boolean,
 ): Promise<void> {
+  // binolabs: every provider button means "sign in with binolabs".
+  if (isSsoAuth()) {
+    await ssoSignIn();
+    return;
+  }
   if (Auth === undefined) throw new Error("Authentication uninitialized");
   await setPersistence(rememberMe, true);
   ignoreAuthCallback = true;
@@ -188,6 +209,7 @@ export async function createUserWithEmailAndPassword(
   email: string,
   password: string,
 ): Promise<UserCredential> {
+  if (isSsoAuth()) ssoCreateUserUnsupported();
   if (Auth === undefined) throw new Error("Authentication uninitialized");
   ignoreAuthCallback = true;
   const result = await firebaseCreateUserWithEmailAndPassword(
@@ -200,6 +222,8 @@ export async function createUserWithEmailAndPassword(
 }
 
 export async function getIdToken(): Promise<string | null> {
+  // binolabs: the gateway attaches the SSO identity; no token to send.
+  if (isSsoAuth()) return null;
   const user = getAuthenticatedUser();
   if (user === null) return null;
   return firebaseGetIdToken(user);

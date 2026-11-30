@@ -1,4 +1,5 @@
 import { isDevEnvironment } from "./misc";
+import { isSsoMode } from "./binolabs-sso";
 
 type CaptchaData = {
   success: boolean;
@@ -10,7 +11,9 @@ type CaptchaData = {
 const recaptchaSecret = process.env["RECAPTCHA_SECRET"] ?? null;
 
 export async function verify(captcha: string): Promise<boolean> {
-  if (isDevEnvironment()) {
+  // binolabs: sign-up is already gated by SSO + RBAC membership, and no
+  // reCAPTCHA (a Google third party) is loaded by the frontend.
+  if (isDevEnvironment() || isSsoMode()) {
     return true;
   }
 

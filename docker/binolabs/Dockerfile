@@ -1,11 +1,12 @@
-# typo: frontend-only Monkeytype build (no backend, no Firebase,
-# no captcha, no ads, no analytics). Built from the repo root:
+# typo: Monkeytype frontend build (no Firebase, no captcha, no ads, no
+# analytics). Accounts come from the separate API image (backend.Dockerfile)
+# when the gateway routes /api/ to it. Built from the repo root:
 #   docker build -f docker/binolabs/Dockerfile -t typo .
 FROM node:24.22.1-alpine3.23 AS builder
 WORKDIR /app
 
-# No backend exists behind this build. Point the API client at a same-origin
-# path that nginx answers with 503, so failed calls never leave the site.
+# Same-origin API: the binolabs gateway sends /api/ to the API image; without
+# it, this image's nginx answers /api/ with 503 and accounts stay off.
 ENV BACKEND_URL=/api RECAPTCHA_SITE_KEY=""
 
 RUN npm i -g pnpm@11.21.0
