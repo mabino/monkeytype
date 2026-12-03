@@ -3,7 +3,10 @@
 #   docker build -f docker/binolabs/backend.Dockerfile -t typo-api .
 # It trusts the identity header the binolabs gateway sets, so it must only
 # be reachable through that gateway (see NOTICE.md).
-FROM node:24.22.1-alpine3.23 AS builder
+FROM node:24.22.1-alpine3.23 AS node-base
+RUN npm install --global npm@latest
+
+FROM node-base AS builder
 WORKDIR /app
 
 RUN npm i -g pnpm@11.21.0
@@ -24,7 +27,7 @@ RUN pnpm i --offline --frozen-lockfile && \
     pnpm --config.inject-workspace-packages=true \
       deploy --filter backend --prod /prod/backend
 
-FROM node:24.22.1-alpine3.23
+FROM node-base
 COPY --from=builder /prod/backend/node_modules /app/backend/node_modules
 COPY --from=builder /prod/backend/dist /app/backend/dist
 COPY --from=builder /prod/backend/email-templates /app/backend/email-templates
