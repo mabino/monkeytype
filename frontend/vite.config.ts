@@ -122,7 +122,12 @@ function getPlugins({
     fontPreview(),
     fontawesomeSubset(),
     versionFile({ clientVersion }),
-    ViteMinifyPlugin(),
+    ViteMinifyPlugin({
+      // clean-css strips bare `@layer <name>;` statements from inline <style>,
+      // breaking the cascade layer order in index.html so Tailwind's
+      // `@layer base` reset overrides `@layer custom-styles` (.word margins).
+      minifyCSS: false,
+    }),
     VitePWA({
       // injectRegister: "networkfirst",
       injectRegister: null,
