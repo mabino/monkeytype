@@ -1,3 +1,7 @@
+// Declare cascade layer order at the top of the stylesheet bundle as well as
+// index.html so `@layer custom-styles` always wins over Tailwind's `@layer base`.
+@layer normalize, theme, base, components, properties, vendor, custom-styles, hidden, utilities;
+
 @layer hidden {
   // custom layer to hide elements without using !important
   // (as long as this layer is higher than custom-styles)
